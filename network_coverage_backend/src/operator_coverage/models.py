@@ -1,8 +1,7 @@
 """Models defining the database structure for network coverage data."""
 
-from django.db import models
 from django.contrib.gis.db import models as gis_models
-
+from django.db import models
 
 # Radius in meters for each technology type
 TECHNOLOGY_RADIUS = {
@@ -32,9 +31,7 @@ class CoverageArea(models.Model):
         FOUR_G = "4G", "4G"
 
     operator = models.ForeignKey(
-        Operator,
-        on_delete=models.CASCADE,
-        related_name="coverage_areas"
+        Operator, on_delete=models.CASCADE, related_name="coverage_areas"
     )
     technology = models.CharField(max_length=3, choices=Technology.choices)
     tower_position = gis_models.PointField(srid=4326)
@@ -54,7 +51,7 @@ class CoverageArea(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["operator", "technology", "tower_position"],
-                name="unique_tower_technology"
+                name="unique_tower_technology",
             )
         ]
 
