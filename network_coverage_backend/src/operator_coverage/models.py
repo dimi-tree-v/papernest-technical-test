@@ -46,6 +46,7 @@ class CoverageArea(models.Model):
 
     @property
     def tower_position_display(self) -> str:
+        """Return the tower position as a string in "lat, long" format with 6 decimal places."""
         return f"{self.tower_position.y:.6f}, {self.tower_position.x:.6f}"
 
     class Meta:
@@ -57,5 +58,5 @@ class CoverageArea(models.Model):
             )
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Coverage for {self.operator.name} {self.technology} tower at {self.tower_position_display}"
