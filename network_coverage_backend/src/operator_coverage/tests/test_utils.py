@@ -1,0 +1,282 @@
+"""
+Tests for utility functions in operator_coverage.
+"""
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import httpx
+from asgiref.sync import async_to_sync
+from django.contrib.gis.geos import Polygon
+from django.test import TestCase
+
+from operator_coverage.models import CoverageArea, Operator
+from operator_coverage.utils import (
+    format_coverage_data,
+    get_all_address_geocodes,
+    get_coverage_data_for_point,
+    get_geocode_address
+)
+
+
+class GetAllAddressGeocodesTests(TestCase):
+    """Tests for get_all_address_geocodes function."""
+
+    def test_get_all_address_geocodes_calls_get_geocode_address(self):
+        """Test that get_all_address_geocodes calls get_geocode_address for each address."""
+        addresses = [{"address": "Paris"}, {"address": "Lyon"}]
+        expected_results = [
+            {"address": {"address": "Paris"}, "latitude": 48.8566, "longitude": 2.3522},
+            {"address": {"address": "Lyon"}, "latitude": 45.7640, "longitude": 4.8357}
+        ]
+        
+        with patch("operator_coverage.utils.get_geocode_address", new_callable=AsyncMock) as mock_geocode:
+            mock_geocode.side_effect = expected_results
+            
+            result = async_to_sync(get_all_address_geocodes)(addresses)
+            
+            self.assertEqual(result, expected_results)
+            self.assertEqual(mock_geocode.call_count, 2)
+
+    def test_get_all_address_geocodes_multiple_addresses(self):
+        """Test get_all_address_geocodes with multiple addresses."""
+        mock_response = MagicMock()
+        mock_response.json.return_value = {
+            "type": "FeatureCollection",
+            "query": "Paris",
+            "features": [{
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [2.3522, 48.8566]
+            },
+            "properties": {
+                "label": "Paris",
+                "score": 0.95,
+                "id": "75056",
+                "name": "Paris",
+                "postcode": "75000",
+                "city": "Paris",
+                "citycode": "75056",
+                "type": "municipality"
+            }
+            }]
+        }
+        
+        with patch("operator_coverage.utils.httpx.AsyncClient") as mock_client_class:
+            mock_client = AsyncMock()
+            mock_client.__aenter__.return_value = mock_client
+            mock_client.__aexit__.return_value = None
+            mock_client.get.return_value = mock_response
+            mock_client_class.return_value = mock_client
+            
+            addresses = [{"address": "Paris"}, {"address": "Lyon"}]
+            result = async_to_sync(get_all_address_geocodes)(addresses)
+            
+            self.assertEqual(len(result), 2)
+            # Ensure it was called for each address (ignoring the fact that its the same mock response)
+            # Improved test would have different mock responses for each address
+            self.assertEqual(mock_client.get.call_count, 2)
+
+
+class GetGeocodeAddressTests(TestCase):
+    """Tests for get_geocode_address function."""
+
+    def test_get_geocode_address_success(self):
+        """Test get_geocode_address with a valid address."""
+        mock_response = MagicMock()
+        mock_response.json.return_value = {
+            "type": "FeatureCollection",
+            "query": "Paris",
+            "features": [{
+                "type": "Feature",
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": [2.3522, 48.8566]
+                },
+                "properties": {
+                    "label": "Paris",
+                    "score": 0.95,
+                    "id": "75056",
+                    "name": "Paris",
+                    "postcode": "75000",
+                    "city": "Paris",
+                    "citycode": "75056",
+                    "type": "municipality"
+                }
+            }]
+        }
+        
+        mock_client = AsyncMock()
+        mock_client.get.return_value = mock_response
+        
+        result = async_to_sync(get_geocode_address)(mock_client, {"address": "Paris"})
+        
+        self.assertEqual(result["address"], {"address": "Paris"})
+        self.assertEqual(result["latitude"], 48.8566)
+        self.assertEqual(result["longitude"], 2.3522)
+        mock_client.get.assert_called_once()
+
+    def test_get_geocode_address_http_error(self):
+        """Test get_geocode_address when HTTP request fails."""
+        mock_client = AsyncMock()
+        mock_client.get.side_effect = httpx.HTTPError("Connection error")
+        
+        with self.assertRaises(httpx.HTTPError):
+            async_to_sync(get_geocode_address)(mock_client, {"address": "Paris"})
+
+    def test_get_geocode_address_uses_first_feature(self):
+        """Test get_geocode_address uses the first feature when multiple are returned."""
+        mock_response = MagicMock()
+        mock_response.json.return_value = {
+            "type": "FeatureCollection",
+            "query": "Paris",
+            "features": [
+                {
+                    "type": "Feature",
+                    "geometry": {
+                        "type": "Point",
+                        "coordinates": [2.3522, 48.8566]
+                    },
+                    "properties": {
+                        "label": "Paris",
+                        "score": 0.95
+                    }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": {
+                        "type": "Point",
+                        "coordinates": [4.8357, 45.7640]
+                    },
+                    "properties": {
+                        "label": "Lyon",
+                        "score": 0.85
+                    }
+                }
+            ]
+        }
+        
+        mock_client = AsyncMock()
+        mock_client.get.return_value = mock_response
+        
+        result = async_to_sync(get_geocode_address)(mock_client, {"address": "Paris"})
+        
+        self.assertEqual(result["latitude"], 48.8566)
+        self.assertEqual(result["longitude"], 2.3522)
+
+
+class FormatCoverageDataTests(TestCase):
+    """Tests for format_coverage_data function."""
+
+    def test_format_coverage_data_single_operator_single_technology(self):
+        """Test format_coverage_data with a single operator and technology."""
+        rows = [
+            {"operator__name": "Orange", "technology": "4G"}
+        ]
+        
+        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G"]):
+            result = format_coverage_data(rows)
+            
+            self.assertIn("Orange", result)
+            self.assertEqual(len(result["Orange"]), 2)
+            self.assertEqual(result["Orange"][0], {"technology": "4G", "is_covered": True})
+            self.assertEqual(result["Orange"][1], {"technology": "5G", "is_covered": False})
+
+    def test_format_coverage_data_multiple_operators(self):
+        """Test format_coverage_data with multiple operators."""
+        rows = [
+            {"operator__name": "Orange", "technology": "4G"},
+            {"operator__name": "SFR", "technology": "5G"}
+        ]
+        
+        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G"]):
+            result = format_coverage_data(rows)
+            
+            self.assertEqual(len(result), 2)
+            self.assertIn("Orange", result)
+            self.assertIn("SFR", result)
+
+    def test_format_coverage_data_operator_multiple_technologies(self):
+        """Test format_coverage_data with operator having multiple technologies."""
+        rows = [
+            {"operator__name": "Orange", "technology": "4G"},
+            {"operator__name": "Orange", "technology": "5G"}
+        ]
+        
+        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G", "3G"]):
+            result = format_coverage_data(rows)
+            
+            self.assertEqual(len(result["Orange"]), 3)
+            covered_techs = [item for item in result["Orange"] if item["is_covered"]]
+            self.assertEqual(len(covered_techs), 2)
+
+    def test_format_coverage_data_empty_rows(self):
+        """Test format_coverage_data with empty rows."""
+        rows = []
+        
+        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G"]):
+            result = format_coverage_data(rows)
+            
+            self.assertEqual(result, {})
+
+    def test_format_coverage_data_all_technologies_included(self):
+        """Test that all technologies are included in output even if not covered."""
+        rows = [
+            {"operator__name": "Orange", "technology": "4G"}
+        ]
+        
+        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G", "3G", "2G"]):
+            result = format_coverage_data(rows)
+            
+            self.assertEqual(len(result["Orange"]), 4)
+            technologies = [item["technology"] for item in result["Orange"]]
+            self.assertEqual(set(technologies), {"4G", "5G", "3G", "2G"})
+
+
+class GetCoverageDataForPointTests(TestCase):
+    """Tests for get_coverage_data_for_point function."""
+
+    def setUp(self):
+        """Set up test data for CoverageArea."""
+        # Create test operators
+        self.orange = Operator.objects.create(name="Orange")
+        self.sfr = Operator.objects.create(name="SFR")
+        # Create test coverage areas
+        self.coverage_area = CoverageArea.objects.create(
+            boundary=Polygon((
+                (2.34, 48.84),
+                (2.37, 48.84),
+                (2.37, 48.87),
+                (2.34, 48.87),
+                (2.34, 48.84),
+            )),
+            tower_position="POINT(0 0)",
+            technology=CoverageArea.Technology.FOUR_G,
+            operator=self.orange,
+        )
+        self.sfr_coverage_area = CoverageArea.objects.create(
+            boundary=Polygon((
+                (2.34, 48.84),
+                (2.37, 48.84),
+                (2.37, 48.87),
+                (2.34, 48.87),
+                (2.34, 48.84),
+            )),
+            tower_position="POINT(5.5 5.5)",
+            technology=CoverageArea.Technology.TWO_G,
+            operator=self.sfr,
+        )
+
+    def test_get_coverage_data_for_point_with_results(self):
+        """Test get_coverage_data_for_point returns formatted coverage data."""
+        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G"]):
+            result = async_to_sync(get_coverage_data_for_point)(2.3522, 48.8566)
+            
+            self.assertIn("Orange", result)
+            self.assertIn("SFR", result)
+
+    def test_get_coverage_data_for_point_no_results(self):
+        """Test get_coverage_data_for_point with no coverage data."""
+        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G"]):
+            result = async_to_sync(get_coverage_data_for_point)(10.0, 10.0)
+            
+            self.assertEqual(result, {})

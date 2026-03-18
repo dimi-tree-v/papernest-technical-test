@@ -1,3 +1,37 @@
-from django.shortcuts import render
+"""Views for the operator coverage application."""
+import json
 
-# Create your views here.
+from django.contrib.gis.geos import Point
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+
+from .serializers import AddressRequestSerializer, CoverageResponseSerializer
+from .utils import get_all_address_geocodes, get_coverage_data_for_point
+
+
+@csrf_exempt
+async def get_operator_coverage(request) -> JsonResponse:
+    """View to get operator coverage for a list of addresses."""
+    if request.method != "POST":
+        return JsonResponse({"error": "Only POST method is allowed"}, status=405)
+
+    serializer = AddressRequestSerializer(data=json.loads(request.body))
+
+    if serializer.is_valid():
+        addresses = serializer.validated_data["addresses"]
+        # Process the addresses to get coverage information
+        coverage_data = []
+        geocode_data = await get_all_address_geocodes(addresses)
+        for geocode in geocode_data:
+            point = Point(geocode["longitude"], geocode["latitude"], srid=4326)
+            coverage_info = await get_coverage_data_for_point(point.x, point.y)
+            coverage_data.append(
+                {"address": geocode["address"], "coverage": coverage_info}
+            )
+
+        return JsonResponse(
+            CoverageResponseSerializer(coverage_data, many=True).data, safe=False
+        )
+
+    if serializer.errors:
+        return JsonResponse(serializer.errors, status=400)
