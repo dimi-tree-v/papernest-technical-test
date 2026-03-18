@@ -1,0 +1,27 @@
+FROM python:3.12.3-slim
+
+# Install GDAL and other system dependencies required for geospatial operations
+RUN apt-get update && apt-get install -y \
+    gdal-bin \
+    libgdal-dev \
+    libgeos-dev \
+    libproj-dev \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip install poetry
+
+WORKDIR /app
+
+COPY pyproject.toml poetry.lock ./
+
+# Install Python dependencies
+RUN poetry config virtualenvs.create false \
+    && poetry install --no-interaction --no-ansi
+
+# Copy the rest of the project
+COPY . .
+
+WORKDIR /app/src
+
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
