@@ -638,5 +638,5 @@ zstd = ["backports-zstd (>=1.0.0) ; python_version < \"3.14\""]
 
 [metadata]
 lock-version = "2.1"
-python-versions = ">=3.12"
-content-hash = "539971aa9c615e39f873cdc96a000f8e17aceb26d8ab3ec634c2d39a17d85ac6"
+python-versions = "==3.12.3"
+content-hash = "28f67ca447ced3e674dc1307c11e25c3258260698055eb707b5c1da879e6130e"
