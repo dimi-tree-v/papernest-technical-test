@@ -9,6 +9,7 @@ TECHNOLOGY_RADIUS = {
     "3G": 5_000,
     "4G": 10_000,
 }
+ALL_TECHNOLOGIES = set(TECHNOLOGY_RADIUS.keys())
 
 
 class Operator(models.Model):

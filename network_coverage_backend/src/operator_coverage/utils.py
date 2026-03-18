@@ -1,0 +1,59 @@
+"""Utility functions for handling operator coverage logic."""
+
+import asyncio
+
+import httpx
+from asgiref.sync import sync_to_async
+from django.contrib.gis.geos import Point
+from operator_coverage.models import ALL_TECHNOLOGIES, CoverageArea
+from operator_coverage.schemas import AddressResponse
+
+GEOCODE_URL = "https://api-adresse.data.gouv.fr/search/?q={address}"
+
+
+async def get_all_address_geocodes(addresses: list[dict]) -> list[dict]:
+    """Get the lat,lngs for list of addresses."""
+    async with httpx.AsyncClient(timeout=10) as client:
+        tasks = [get_geocode_address(client, addr) for addr in addresses]
+        return await asyncio.gather(*tasks)
+
+
+async def get_geocode_address(client: httpx.AsyncClient, address: str) -> dict:
+    """Make individual call to the French Geocoding API to get coordinates for a given address."""
+    response = await client.get(url=GEOCODE_URL.format(address=str(address)))
+    response.raise_for_status()
+    address_data = AddressResponse.parse_obj(response.json())
+    # Based on testing, informed assumption that the
+    # first object returned is the most relevant based on 'score'
+    feature = address_data.features[0]
+    lon, lat = feature.geometry.coordinates
+    return {"address": address, "latitude": lat, "longitude": lon}
+
+
+@sync_to_async
+def get_coverage_data_for_point(lon: float, lat: float) -> list[dict[str, bool]]:
+    """Get the coverage data for a given point."""
+    point = Point(lon, lat, srid=4326)
+    coverage_data = (
+        CoverageArea.objects.filter(boundary__intersects=point)
+        .values("operator__name", "technology")
+        .distinct()
+    )
+    return format_coverage_data(coverage_data)
+
+
+def format_coverage_data(rows) -> dict[str, list[dict[str, bool]]]:
+    """Format data to be serialized and in the expected output format."""
+    result = {}
+    for row in rows:
+        op = row["operator__name"]
+        tech = row["technology"]
+        # If tech not present for the operator, add a default
+        result.setdefault(op, set()).add(tech)
+
+    return {
+        operator: [
+            {"technology": t, "is_covered": t in techs} for t in ALL_TECHNOLOGIES
+        ]
+        for operator, techs in result.items()
+    }
