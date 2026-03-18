@@ -63,6 +63,19 @@ class GetOperatorCoverageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIsInstance(response.json(), list)
+        self.assertEqual(
+            response.json(),
+            [
+                {
+                    'address': '123 Rue de la Paix, Paris',
+                    'coverage': {'operator_1': {'4G': True, '3G': False, '2G': False}}
+                },
+                {
+                    'address': '456 Avenue des Champs-Élysées, Lyon',
+                    'coverage': {'operator_2': {'4G': False, '3G': True, '2G': False}},
+                }
+            ]
+        )
         mock_geocodes.assert_called_once()
         self.assertEqual(mock_coverage_point.call_count, 2)
 
