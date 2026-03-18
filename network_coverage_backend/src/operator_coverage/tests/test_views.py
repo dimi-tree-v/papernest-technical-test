@@ -45,18 +45,8 @@ class GetOperatorCoverageTests(TestCase):
             {"address": "456 Avenue des Champs-Élysées, Lyon", "latitude": 40.7580, "longitude": -73.9855}
         ]
         mock_coverage_point.side_effect = [
-            {"operator_1": [
-                {"is_covered": True, "technology": '4G'},
-                {"is_covered": False, "technology": '3G'},
-                {"is_covered": False, "technology": '2G'}
-                
-            ]},
-            {"operator_2": [
-                {"is_covered": False, "technology": '4G'},
-                {"is_covered": True, "technology": '3G'},
-                {"is_covered": False, "technology": '2G'}
-                
-            ]},
+            {"operator_1": {"4G": True, "3G": False, "2G": False}},
+            {"operator_2": {"4G": False, "3G": True, "2G": False}},
         ]
 
         payload = {

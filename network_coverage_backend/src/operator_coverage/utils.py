@@ -42,18 +42,16 @@ def get_coverage_data_for_point(lon: float, lat: float) -> list[dict[str, bool]]
     return format_coverage_data(coverage_data)
 
 
-def format_coverage_data(rows) -> dict[str, list[dict[str, bool]]]:
+def format_coverage_data(coverage_data: list[dict]) -> dict[str, dict[str, bool]]:
     """Format data to be serialized and in the expected output format."""
     result = {}
-    for row in rows:
-        op = row["operator__name"]
+    for row in coverage_data:
+        operator = row["operator__name"]
         tech = row["technology"]
-        # If tech not present for the operator, add a default
-        result.setdefault(op, set()).add(tech)
+        result.setdefault(operator, set()).add(tech)
 
+    # Return a boolean for each tech in ALL_TECHNOLOGIES for each operator
     return {
-        operator: [
-            {"technology": t, "is_covered": t in techs} for t in ALL_TECHNOLOGIES
-        ]
+        operator: {t: t in techs for t in ALL_TECHNOLOGIES}
         for operator, techs in result.items()
     }

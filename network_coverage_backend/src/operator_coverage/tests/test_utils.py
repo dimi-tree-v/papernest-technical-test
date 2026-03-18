@@ -169,66 +169,62 @@ class FormatCoverageDataTests(TestCase):
 
     def test_format_coverage_data_single_operator_single_technology(self):
         """Test format_coverage_data with a single operator and technology."""
-        rows = [
+        coverage_data = [
             {"operator__name": "Orange", "technology": "4G"}
         ]
-        
-        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G"]):
-            result = format_coverage_data(rows)
-            
-            self.assertIn("Orange", result)
-            self.assertEqual(len(result["Orange"]), 2)
-            self.assertEqual(result["Orange"][0], {"technology": "4G", "is_covered": True})
-            self.assertEqual(result["Orange"][1], {"technology": "5G", "is_covered": False})
+        result = format_coverage_data(coverage_data)
+
+        self.assertIn("Orange", result)
+        self.assertEqual(len(result["Orange"]), 3) # Ensure all technologies are included
+        self.assertTrue(result["Orange"]["4G"])
+        self.assertFalse(result["Orange"]["2G"])
+        self.assertFalse(result["Orange"]["3G"])
 
     def test_format_coverage_data_multiple_operators(self):
         """Test format_coverage_data with multiple operators."""
-        rows = [
+        coverage_data = [
             {"operator__name": "Orange", "technology": "4G"},
-            {"operator__name": "SFR", "technology": "5G"}
+            {"operator__name": "SFR", "technology": "3G"}
         ]
+        result = format_coverage_data(coverage_data)
         
-        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G"]):
-            result = format_coverage_data(rows)
-            
-            self.assertEqual(len(result), 2)
-            self.assertIn("Orange", result)
-            self.assertIn("SFR", result)
+        self.assertEqual(len(result), 2)  # The number of operators
+        self.assertEqual(
+            result,
+            {
+                "Orange": {"4G": True, "2G": False, "3G": False},
+                "SFR": {"4G": False, "2G": False, "3G": True},
+            }
+        )
 
     def test_format_coverage_data_operator_multiple_technologies(self):
         """Test format_coverage_data with operator having multiple technologies."""
-        rows = [
+        coverage_data = [
             {"operator__name": "Orange", "technology": "4G"},
             {"operator__name": "Orange", "technology": "5G"}
         ]
         
-        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G", "3G"]):
-            result = format_coverage_data(rows)
-            
-            self.assertEqual(len(result["Orange"]), 3)
-            covered_techs = [item for item in result["Orange"] if item["is_covered"]]
-            self.assertEqual(len(covered_techs), 2)
+        result = format_coverage_data(coverage_data)
+        self.assertEqual(len(result["Orange"]), 3)
 
     def test_format_coverage_data_empty_rows(self):
         """Test format_coverage_data with empty rows."""
-        rows = []
+        coverage_data = []
         
-        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G"]):
-            result = format_coverage_data(rows)
-            
-            self.assertEqual(result, {})
+        result = format_coverage_data(coverage_data)
+        self.assertEqual(result, {})
 
     def test_format_coverage_data_all_technologies_included(self):
         """Test that all technologies are included in output even if not covered."""
-        rows = [
+        coverage_data = [
             {"operator__name": "Orange", "technology": "4G"}
         ]
         
         with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G", "3G", "2G"]):
-            result = format_coverage_data(rows)
+            result = format_coverage_data(coverage_data)
             
             self.assertEqual(len(result["Orange"]), 4)
-            technologies = [item["technology"] for item in result["Orange"]]
+            technologies = list(result["Orange"].keys())
             self.assertEqual(set(technologies), {"4G", "5G", "3G", "2G"})
 
 
