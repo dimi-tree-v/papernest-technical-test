@@ -1,4 +1,5 @@
 # spin up local database that supporots PostGIS extension for geospatial data
+# enable running the entire application locally with docker
 
 services:
   db:
@@ -11,6 +12,24 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: .
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app        # mount source so changes reflect without rebuild
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy   # waits for postgres to be ready
 
 volumes:
   postgres_data:
