@@ -24,7 +24,7 @@ async def get_operator_coverage(request) -> JsonResponse:
         geocode_data = await get_all_address_geocodes(addresses)
         for geocode in geocode_data:
             point = Point(geocode["longitude"], geocode["latitude"], srid=4326)
-            coverage_info = await get_coverage_data_for_point(point.x, point.y)
+            coverage_info = await get_coverage_data_for_point(point.x, point.y, geocode["address"])
             coverage_data.append(
                 {"address": geocode["address"], "coverage": coverage_info}
             )

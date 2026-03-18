@@ -264,15 +264,13 @@ class GetCoverageDataForPointTests(TestCase):
 
     def test_get_coverage_data_for_point_with_results(self):
         """Test get_coverage_data_for_point returns formatted coverage data."""
-        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G"]):
-            result = async_to_sync(get_coverage_data_for_point)(2.3522, 48.8566)
-            
-            self.assertIn("Orange", result)
-            self.assertIn("SFR", result)
+        result = async_to_sync(get_coverage_data_for_point)(2.3522, 48.8566, "123 Rue de la Paix, Paris")
+        self.assertIn("Orange", result)
+        self.assertIn("SFR", result)
 
     def test_get_coverage_data_for_point_no_results(self):
         """Test get_coverage_data_for_point with no coverage data."""
-        with patch("operator_coverage.utils.ALL_TECHNOLOGIES", ["4G", "5G"]):
-            result = async_to_sync(get_coverage_data_for_point)(10.0, 10.0)
-            
+        with self.assertLogs("operator_coverage.utils", level="WARNING") as log:
+            result = async_to_sync(get_coverage_data_for_point)(10.0, 10.0, "123 Rue de la Paix, Paris")
             self.assertEqual(result, {})
+            self.assertIn("No coverage data found for address 123 Rue de la Paix, Paris, (10.0, 10.0)", log.output[0])

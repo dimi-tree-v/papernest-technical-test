@@ -1,12 +1,17 @@
 """Utility functions for handling operator coverage logic."""
 
 import asyncio
+import logging
 
 import httpx
 from asgiref.sync import sync_to_async
 from django.contrib.gis.geos import Point
+
 from operator_coverage.models import ALL_TECHNOLOGIES, CoverageArea
 from operator_coverage.schemas import AddressResponse
+
+
+LOGGER = logging.getLogger(__name__)
 
 GEOCODE_URL = "https://api-adresse.data.gouv.fr/search/?q={address}"
 
@@ -31,7 +36,7 @@ async def get_geocode_address(client: httpx.AsyncClient, address: str) -> dict:
 
 
 @sync_to_async
-def get_coverage_data_for_point(lon: float, lat: float) -> list[dict[str, bool]]:
+def get_coverage_data_for_point(lon: float, lat: float, address: str) -> list[dict[str, bool]]:
     """Get the coverage data for a given point."""
     point = Point(lon, lat, srid=4326)
     coverage_data = (
@@ -39,6 +44,11 @@ def get_coverage_data_for_point(lon: float, lat: float) -> list[dict[str, bool]]
         .values("operator__name", "technology")
         .distinct()
     )
+    if not coverage_data:
+        LOGGER.warning(
+            f"No coverage data found for address {address}, ({lon}, {lat})"
+        )
+        return {}
     return format_coverage_data(coverage_data)
 
 
