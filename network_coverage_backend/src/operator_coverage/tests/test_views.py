@@ -13,7 +13,7 @@ class GetOperatorCoverageTests(TestCase):
     def setUp(self):
         """Setup data for testing."""
         self.client = AsyncClient()
-        self.url = reverse("get_operator_coverage")
+        self.url = reverse("get_operator_coverage_v1")
 
     async def test_get_method_not_allowed(self):
         """Test 405 returned for GET method."""
