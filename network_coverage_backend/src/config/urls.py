@@ -7,5 +7,5 @@ from django.urls import include, path
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("operator-coverage/", include("operator_coverage.urls")),
+    path("api/", include("operator_coverage.urls")),
 ]

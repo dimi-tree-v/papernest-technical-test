@@ -38,6 +38,7 @@ docker compose up -d
 Following this the backend service will be running at `localhost:8000`.
 
 If you want to run the server in the foreground, just remove the `-d`
+NOTE: You'll need to do this to see any server side logs.
 
 Now that the service is running, perform db migrations and load coverage data from the provided csv.
 
