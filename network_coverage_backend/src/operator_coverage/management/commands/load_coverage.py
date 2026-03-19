@@ -15,14 +15,13 @@ DEFAULT_CSV_PATH = "operator_coverage/data/2018-01-sites-mobiles-2g-3g-4g-france
 
 def build_coverage_polygon(x: float, y: float, radius_metres: int) -> Polygon:
     """
-    x, y are in meters in Web Mercator (EPSG:3857) projection,
-    which allows for accurate buffering in metres.
+    x, y are in Lambert-93 (EPSG:2154) — the French national projection.
+    Buffer in EPSG:2154 (metres-based, accurate for France),
+    then transform to EPSG:4326 for storage.
     """
-    point = Point(x, y, srid=3857)
+    point = Point(x, y, srid=2154)
     buffered = point.buffer(radius_metres)
-    # Buffer directly in 3857 for accurate metre-based radius,
-    # then transform to 4326 for storage.
-    buffered.srid = 3857
+    buffered.srid = 2154
     buffered.transform(4326)
     return buffered
 
