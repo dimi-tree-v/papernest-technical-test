@@ -63,7 +63,7 @@ The coverage endpoint accepts one or more French addresses and returns mobile
 network coverage data for all four French operators (Bouygues, Free, Orange, SFR)
 across 2G, 3G, and 4G technologies.
 
-The below will guide you through the endpoint, the request and response bodies, ways to test as wel as expected behaviours.
+The below will guide you through the endpoint, the request and response bodies, ways to test as well as expected behaviours.
 
 ## Endpoint
 **Base URL (local):** `http://127.0.0.1:8000` or `http://localhost:8000`
