@@ -35,6 +35,26 @@ class GetOperatorCoverageTests(TestCase):
             {"error": "Only POST method is allowed"}
         )
 
+    async def test_delete_method_not_allowed(self):
+        """Test 405 returned for DELETE method."""
+        response = await self.client.delete(self.url)
+
+        self.assertEqual(response.status_code, 405)
+        self.assertJSONEqual(
+            response.content,
+            {"error": "Only POST method is allowed"}
+        )
+
+    async def test_patch_method_not_allowed(self):
+        """Test 405 returned for PATCH method."""
+        response = await self.client.patch(self.url)
+
+        self.assertEqual(response.status_code, 405)
+        self.assertJSONEqual(
+            response.content,
+            {"error": "Only POST method is allowed"}
+        )
+
     @patch('operator_coverage.views.get_all_address_geocodes')
     @patch('operator_coverage.views.get_coverage_data_for_point')
     async def test_post_with_valid_addresses(self, mock_coverage_point, mock_geocodes):
@@ -92,23 +112,3 @@ class GetOperatorCoverageTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("addresses", response.json())
-
-    async def test_delete_method_not_allowed(self):
-        """Test 405 returned for DELETE method."""
-        response = await self.client.delete(self.url)
-
-        self.assertEqual(response.status_code, 405)
-        self.assertJSONEqual(
-            response.content,
-            {"error": "Only POST method is allowed"}
-        )
-
-    async def test_patch_method_not_allowed(self):
-        """Test 405 returned for PATCH method."""
-        response = await self.client.patch(self.url)
-
-        self.assertEqual(response.status_code, 405)
-        self.assertJSONEqual(
-            response.content,
-            {"error": "Only POST method is allowed"}
-        )
