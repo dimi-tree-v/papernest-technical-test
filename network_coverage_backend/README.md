@@ -193,6 +193,15 @@ print(json.dumps(response.json(), indent=2))
 { "error" : "Only POST method is allowed" }
 ```
 
+### Issue with downstream service
+
+```json
+{
+  "error": "The downstream geocoding service is temporarily unavailable. Please try again shortly. If problem persists, contact customer support."
+}
+```
+
+
 ## Status codes
 
 | Status | Meaning |
