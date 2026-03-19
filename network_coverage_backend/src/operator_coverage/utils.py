@@ -16,14 +16,14 @@ LOGGER = logging.getLogger(__name__)
 GEOCODE_URL = "https://api-adresse.data.gouv.fr/search/?q={address}"
 
 
-async def get_all_address_geocodes(addresses: list[dict]) -> list[dict]:
+async def get_multiple_address_geocodes(addresses: list[dict]) -> list[dict]:
     """Get the lat,lngs for list of addresses."""
     async with httpx.AsyncClient(timeout=10) as client:
-        tasks = [get_geocode_address(client, addr) for addr in addresses]
+        tasks = [get_address_geocodes(client, addr) for addr in addresses]
         return await asyncio.gather(*tasks)
 
 
-async def get_geocode_address(client: httpx.AsyncClient, address: str) -> dict:
+async def get_address_geocodes(client: httpx.AsyncClient, address: str) -> dict:
     """Make individual call to the French Geocoding API to get coordinates for a given address."""
     response = await client.get(url=GEOCODE_URL.format(address=str(address)))
     response.raise_for_status()

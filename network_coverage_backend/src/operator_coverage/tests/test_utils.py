@@ -11,33 +11,33 @@ from django.test import TestCase
 from operator_coverage.models import CoverageArea, Operator
 from operator_coverage.utils import (
     format_coverage_data,
-    get_all_address_geocodes,
+    get_multiple_address_geocodes,
     get_coverage_data_for_point,
-    get_geocode_address
+    get_address_geocodes
 )
 
 
-class GetAllAddressGeocodesTests(TestCase):
-    """Tests for get_all_address_geocodes function."""
+class GetMultipleAddressGeocodesTests(TestCase):
+    """Tests for get_multiple_address_geocodes function."""
 
-    def test_get_all_address_geocodes_calls_get_geocode_address(self):
-        """Test that get_all_address_geocodes calls get_geocode_address for each address."""
+    def test_get_multiple_address_geocodes_calls_get_address_geocodes(self):
+        """Test that get_multiple_address_geocodes calls get_address_geocodes for each address."""
         addresses = [{"address": "Paris"}, {"address": "Lyon"}]
         expected_results = [
             {"address": {"address": "Paris"}, "latitude": 48.8566, "longitude": 2.3522},
             {"address": {"address": "Lyon"}, "latitude": 45.7640, "longitude": 4.8357}
         ]
         
-        with patch("operator_coverage.utils.get_geocode_address", new_callable=AsyncMock) as mock_geocode:
+        with patch("operator_coverage.utils.get_address_geocodes", new_callable=AsyncMock) as mock_geocode:
             mock_geocode.side_effect = expected_results
             
-            result = async_to_sync(get_all_address_geocodes)(addresses)
+            result = async_to_sync(get_multiple_address_geocodes)(addresses)
             
             self.assertEqual(result, expected_results)
             self.assertEqual(mock_geocode.call_count, 2)
 
-    def test_get_all_address_geocodes_multiple_addresses(self):
-        """Test get_all_address_geocodes with multiple addresses."""
+    def test_get_multiple_address_geocodes_multiple_addresses(self):
+        """Test get_multiple_address_geocodes with multiple addresses."""
         mock_response = MagicMock()
         mock_response.json.return_value = {
             "type": "FeatureCollection",
@@ -69,7 +69,7 @@ class GetAllAddressGeocodesTests(TestCase):
             mock_client_class.return_value = mock_client
             
             addresses = [{"address": "Paris"}, {"address": "Lyon"}]
-            result = async_to_sync(get_all_address_geocodes)(addresses)
+            result = async_to_sync(get_multiple_address_geocodes)(addresses)
             
             self.assertEqual(len(result), 2)
             # Ensure it was called for each address (ignoring the fact that its the same mock response)
@@ -77,11 +77,11 @@ class GetAllAddressGeocodesTests(TestCase):
             self.assertEqual(mock_client.get.call_count, 2)
 
 
-class GetGeocodeAddressTests(TestCase):
-    """Tests for get_geocode_address function."""
+class GetAddressGeocodeTests(TestCase):
+    """Tests for get_address_geocodes function."""
 
-    def test_get_geocode_address_success(self):
-        """Test get_geocode_address with a valid address."""
+    def test_get_address_geocodes_success(self):
+        """Test get_address_geocodes with a valid address."""
         mock_response = MagicMock()
         mock_response.json.return_value = {
             "type": "FeatureCollection",
@@ -108,23 +108,23 @@ class GetGeocodeAddressTests(TestCase):
         mock_client = AsyncMock()
         mock_client.get.return_value = mock_response
         
-        result = async_to_sync(get_geocode_address)(mock_client, {"address": "Paris"})
+        result = async_to_sync(get_address_geocodes)(mock_client, {"address": "Paris"})
         
         self.assertEqual(result["address"], {"address": "Paris"})
         self.assertEqual(result["latitude"], 48.8566)
         self.assertEqual(result["longitude"], 2.3522)
         mock_client.get.assert_called_once()
 
-    def test_get_geocode_address_http_error(self):
-        """Test get_geocode_address when HTTP request fails."""
+    def test_get_address_geocodes_http_error(self):
+        """Test get_address_geocodes when HTTP request fails."""
         mock_client = AsyncMock()
         mock_client.get.side_effect = httpx.HTTPError("Connection error")
         
         with self.assertRaises(httpx.HTTPError):
-            async_to_sync(get_geocode_address)(mock_client, {"address": "Paris"})
+            async_to_sync(get_address_geocodes)(mock_client, {"address": "Paris"})
 
-    def test_get_geocode_address_uses_first_feature(self):
-        """Test get_geocode_address uses the first feature when multiple are returned."""
+    def test_get_address_geocodes_uses_first_feature(self):
+        """Test get_address_geocodes uses the first feature when multiple are returned."""
         mock_response = MagicMock()
         mock_response.json.return_value = {
             "type": "FeatureCollection",
@@ -158,7 +158,7 @@ class GetGeocodeAddressTests(TestCase):
         mock_client = AsyncMock()
         mock_client.get.return_value = mock_response
         
-        result = async_to_sync(get_geocode_address)(mock_client, {"address": "Paris"})
+        result = async_to_sync(get_address_geocodes)(mock_client, {"address": "Paris"})
         
         self.assertEqual(result["latitude"], 48.8566)
         self.assertEqual(result["longitude"], 2.3522)

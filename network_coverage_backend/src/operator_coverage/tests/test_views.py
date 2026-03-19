@@ -55,7 +55,7 @@ class GetOperatorCoverageTests(TestCase):
             {"error": "Only POST method is allowed"}
         )
 
-    @patch('operator_coverage.views.get_all_address_geocodes')
+    @patch('operator_coverage.views.get_multiple_address_geocodes')
     @patch('operator_coverage.views.get_coverage_data_for_point')
     async def test_post_with_valid_addresses(self, mock_coverage_point, mock_geocodes):
         """Test successful POST request with valid addresses."""
