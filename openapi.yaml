@@ -1,0 +1,205 @@
+openapi: 3.0.3
+info:
+  title: Network Coverage API
+  description: >
+    API for querying French mobile network coverage by address.
+    Given one or more addresses, returns per-operator, per-technology
+    coverage status for 2G, 3G, and 4G networks.
+
+    Coverage data is derived from cell tower locations provided by French
+    operators. Each tower's coverage radius is approximated as:
+      - 2G: 30km
+      - 3G: 5km
+      - 4G: 10km
+
+    **Empty coverage object**: if `coverage` is `{}` for an address, it means
+    either the address could not be geocoded, or no cell towers were found
+    within range for any operator or technology. This is not an error — it is
+    a valid response indicating no coverage data is available for that location.
+  version: 1.0.0
+
+servers:
+  - url: http://127.0.0.1:8000
+    description: Local development
+
+paths:
+  /api/v1/coverage/:
+    post:
+      summary: Query mobile network coverage for one or more addresses
+      description: >
+        Accepts a list of free-text French addresses. Each address is geocoded
+        and checked against coverage zones for all operators and technologies.
+        Results are returned in the same order as the input addresses.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoverageRequest"
+            example:
+              addresses:
+                - "1 Bd de Parc, 77700 Coupvray"
+                - "157 boulevard Mac Donald 75019 Paris"
+                - "17 Rue René Cassin, 51430 Bezannes"
+      responses:
+        "200":
+          description: >
+            Coverage results for each address, in the same order as the request.
+            An empty coverage object indicates no coverage data was found —
+            either the address could not be geocoded or no towers are in range.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AddressCoverageResult"
+              example:
+                - address: "157 boulevard Mac Donald 75019 Paris"
+                  coverage: {}
+                - address: "5 avenue Anatole France 75007 Paris"
+                  coverage: {}
+                - address: "1 Bd de Parc, 77700 Coupvray"
+                  coverage:
+                    Bouygues: {"4G": true,  "3G": false, "2G": true}
+                    Free:     {"4G": true,  "3G": false, "2G": false}
+                    Orange:   {"4G": true,  "3G": false, "2G": true}
+                    SFR:      {"4G": true,  "3G": false, "2G": true}
+                - address: "78 Le Poujol, 30125 L'Estrechure"
+                  coverage: {}
+                - address: "17 Rue René Cassin, 51430 Bezannes"
+                  coverage:
+                    Bouygues: {"4G": false, "3G": true, "2G": true}
+                    Free:     {"4G": false, "3G": true, "2G": false}
+                    Orange:   {"4G": false, "3G": true, "2G": true}
+                    SFR:      {"4G": false, "3G": true, "2G": true}
+                - address: "8 Boulevard du Port 95000 Cergy"
+                  coverage: {}
+
+        "400":
+          description: Bad request — missing or invalid request body
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ValidationErrorResponse"
+                  - $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                missing_field:
+                  summary: addresses field missing from request body
+                  value:
+                    addresses: ["This field is required."]
+                invalid_value:
+                  summary: addresses field present but invalid
+                  value:
+                    error: "Provide at least one valid address."
+
+        "405":
+          description: Method not allowed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: "Only POST method is allowed"
+
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: "An unexpected error occurred."
+
+components:
+  schemas:
+
+    CoverageRequest:
+      type: object
+      required:
+        - addresses
+      properties:
+        addresses:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          description: >
+            List of free-text French addresses to query coverage for.
+            Addresses should be as complete as possible for accurate geocoding
+            (street number, street name, postcode, city).
+          example:
+            - "1 Bd de Parc, 77700 Coupvray"
+            - "157 boulevard Mac Donald 75019 Paris"
+
+    TechnologyCoverageMap:
+      type: object
+      description: >
+        Coverage status per technology for a single operator.
+        All three technologies are always present in the response.
+        Radii used: 2G = 30km, 3G = 5km, 4G = 10km.
+      required:
+        - 2G
+        - 3G
+        - 4G
+      properties:
+        2G:
+          type: boolean
+          description: Whether the address is within 2G coverage (30km radius)
+        3G:
+          type: boolean
+          description: Whether the address is within 3G coverage (5km radius)
+        4G:
+          type: boolean
+          description: Whether the address is within 4G coverage (10km radius)
+      example:
+        4G: true
+        3G: false
+        2G: true
+
+    OperatorCoverageMap:
+      type: object
+      description: >
+        Map of operator name to technology coverage.
+        Empty object if the address could not be geocoded or has no coverage.
+        When populated, all four French operators are present: Bouygues, Free, Orange, SFR.
+      additionalProperties:
+        $ref: "#/components/schemas/TechnologyCoverageMap"
+      example:
+        Bouygues: {"4G": true,  "3G": false, "2G": true}
+        Free:     {"4G": true,  "3G": false, "2G": false}
+        Orange:   {"4G": true,  "3G": false, "2G": true}
+        SFR:      {"4G": true,  "3G": false, "2G": true}
+
+    AddressCoverageResult:
+      type: object
+      required:
+        - address
+        - coverage
+      properties:
+        address:
+          type: string
+          description: The address exactly as provided in the request
+          example: "1 Bd de Parc, 77700 Coupvray"
+        coverage:
+          $ref: "#/components/schemas/OperatorCoverageMap"
+
+    ValidationErrorResponse:
+      type: object
+      description: DRF field-level validation error — returned when a required field is missing
+      properties:
+        addresses:
+          type: array
+          items:
+            type: string
+          example: ["This field is required."]
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Human readable error message
+          example: "Only POST method is allowed"
