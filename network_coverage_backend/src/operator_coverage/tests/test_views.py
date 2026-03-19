@@ -112,3 +112,72 @@ class GetOperatorCoverageTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("addresses", response.json())
+
+    @patch('operator_coverage.views.get_multiple_address_geocodes')
+    async def test_no_geocodes_found(self, mock_geocodes):
+        """Test POST request when no geocodes are found for single address."""
+        mock_geocodes.return_value = [{
+            "address": "NonExistentAddress",
+            "latitude": None,
+            "longitude": None,
+        }]
+
+        payload = {
+            "addresses": ["NonExistentAddress"]
+        }
+        response = await self.client.post(
+            self.url,
+            data=json.dumps(payload),
+            content_type="application/json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            [{"address": "NonExistentAddress", "coverage": {}}]
+        )
+
+    @patch('operator_coverage.views.get_multiple_address_geocodes')
+    @patch('operator_coverage.views.get_coverage_data_for_point')
+    async def test_post_with_multiple_addresses_some_without_geocodes(self, mock_coverage_point, mock_geocodes):
+        """Test successful POST request with a mix of addresses with and without geocode data."""
+        # Mock the return values
+        mock_geocodes.return_value = [
+            {"address": "123 Rue de la Paix, Paris", "latitude": None, "longitude": None},
+            {"address": "456 Avenue des Champs-Élysées, Lyon", "latitude": 40.7580, "longitude": -73.9855}
+        ]
+        mock_coverage_point.side_effect = [
+            {"operator_2": {"4G": False, "3G": True, "2G": False}},
+        ]
+
+        payload = {
+            "addresses": [
+                "123 Rue de la Paix, Paris",
+                "456 Avenue des Champs-Élysées, Lyon",
+            ]
+        }
+        response = await self.client.post(
+            self.url,
+            data=json.dumps(payload),
+            content_type="application/json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response.json(), list)
+        self.assertEqual(
+            response.json(),
+            [
+                {
+                    'address': '123 Rue de la Paix, Paris',
+                    'coverage': {}
+                },
+                {
+                    'address': '456 Avenue des Champs-Élysées, Lyon',
+                    'coverage': {'operator_2': {'4G': False, '3G': True, '2G': False}},
+                }
+            ]
+        )
+        mock_geocodes.assert_called_once()
+        self.assertEqual(mock_geocodes.call_count, 1)
+        # Only called for the address with geocode data
+        self.assertEqual(mock_coverage_point.call_count, 1)

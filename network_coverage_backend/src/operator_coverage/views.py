@@ -23,6 +23,11 @@ async def get_operator_coverage(request) -> JsonResponse:
         coverage_data = []
         geocode_data = await get_multiple_address_geocodes(addresses)
         for geocode in geocode_data:
+            # Add handling if if there was an missing geocoding data for that address
+            if not geocode["latitude"] or not geocode["longitude"]:
+                coverage_data.append({"address": geocode["address"], "coverage": {}})
+                continue
+
             point = Point(geocode["longitude"], geocode["latitude"], srid=4326)
             coverage_info = await get_coverage_data_for_point(point.x, point.y, geocode["address"])
             coverage_data.append(
