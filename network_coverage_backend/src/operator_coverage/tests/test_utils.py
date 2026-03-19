@@ -163,6 +163,25 @@ class GetAddressGeocodeTests(TestCase):
         self.assertEqual(result["latitude"], 48.8566)
         self.assertEqual(result["longitude"], 2.3522)
 
+    def test_get_address_geocodes_unexpected_response(self):
+        """Test get_address_geocodes with an unexpected response format."""
+        mock_response = MagicMock()
+        mock_response.json.return_value = {"unexpected": "format"}
+        
+        mock_client = AsyncMock()
+        mock_client.get.return_value = mock_response
+        
+        with self.assertLogs("operator_coverage.utils", level="WARNING") as log:
+            result = async_to_sync(get_address_geocodes)(mock_client, "123 Rue de la Paix, Paris")
+            self.assertEqual(result["latitude"], None)
+            self.assertEqual(result["longitude"], None)
+            self.assertEqual(result["address"], "123 Rue de la Paix, Paris")
+            self.assertIn(
+                "Unable to return any geocodes for 123 Rue de la Paix, Paris. "
+                "Unexpected response format from geocoding API.",
+                log.output[0]
+            )
+
 
 class FormatCoverageDataTests(TestCase):
     """Tests for format_coverage_data function."""

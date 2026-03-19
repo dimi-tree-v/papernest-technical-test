@@ -4,8 +4,10 @@ import asyncio
 import logging
 
 import httpx
+
 from asgiref.sync import sync_to_async
 from django.contrib.gis.geos import Point
+from pydantic import ValidationError
 
 from operator_coverage.models import ALL_TECHNOLOGIES, CoverageArea
 from operator_coverage.schemas import AddressResponse
@@ -27,7 +29,18 @@ async def get_address_geocodes(client: httpx.AsyncClient, address: str) -> dict:
     """Make individual call to the French Geocoding API to get coordinates for a given address."""
     response = await client.get(url=GEOCODE_URL.format(address=str(address)))
     response.raise_for_status()
-    address_data = AddressResponse.parse_obj(response.json())
+
+    # Ensure data returned is valid and we can process address geocodes.
+    try:
+        address_data = AddressResponse.model_validate(response.json())
+    except ValidationError:  # Improve
+        LOGGER.warning(
+            f"Unable to return any geocodes for {address}. "
+            "Unexpected response format from geocoding API."
+            f"Response: {response.text} "
+        )
+        return {"address": address, "latitude": None, "longitude": None}
+
     # Based on testing, informed assumption that the
     # first object returned is the most relevant based on 'score'
     feature = address_data.features[0]
