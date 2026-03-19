@@ -221,7 +221,7 @@ print(json.dumps(response.json(), indent=2))
   `Bouygues`, `Free`, `Orange`, `SFR`.
 
 ## OpenAPI Specifications
-See `OpenAPI.yaml` file at top level of the project to see further detail on requests, responses and expected behaviours.
+See the `openapi.yaml` file at top level of the project to see further detail on requests, responses and expected behaviours.
 
 ---
 # Discussion with Papernest reviewer
