@@ -16,7 +16,7 @@ LOGGER = logging.getLogger(__name__)
 GEOCODE_URL = "https://api-adresse.data.gouv.fr/search/?q={address}"
 
 
-async def get_multiple_address_geocodes(addresses: list[dict]) -> list[dict]:
+async def get_multiple_address_geocodes(addresses: list[str]) -> list[dict]:
     """Get the lat,lngs for list of addresses."""
     async with httpx.AsyncClient(timeout=10) as client:
         tasks = [get_address_geocodes(client, addr) for addr in addresses]
@@ -36,7 +36,7 @@ async def get_address_geocodes(client: httpx.AsyncClient, address: str) -> dict:
 
 
 @sync_to_async
-def get_coverage_data_for_point(lon: float, lat: float, address: str) -> list[dict[str, bool]]:
+def get_coverage_data_for_point(lon: float, lat: float, address: str) -> dict[str, dict[str, bool]]:
     """Get the coverage data for a given point."""
     point = Point(lon, lat, srid=4326)
     coverage_data = (
