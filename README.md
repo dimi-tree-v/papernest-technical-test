@@ -236,7 +236,7 @@ I decided to focus on the backend here, opting out of the optional frontend to s
 - Docker was used to ensure the backend service runs the same across operating systems. More specifically this was to reduce issues when installing GIS packages which is complicated depending on the OS being used - alongside it just being good practice. 
 
 ## Future improvements
-- Add typechecking, linting and formatting tooling to ensure that standards are maintained. Optimally enforced in CI to ensure code quality standards.
+- Add typechecking, linting, coverage and formatting tooling to ensure that standards are maintained. Optimally enforced in CI to ensure code quality standards.
 - I did not seem to hit the French Geocoding API's request limit, but if required, implementing some throttling for our async calls to ensure we do not get `429 `.
 - Optimally our endpoint would be behind some level of authentication/ authorization system, but seemed overkill for this project. I would impement this using Django's `AuthenticationMiddleware`.
 - Using an updating data source. For dynamic data we would require the introduction of some chron job to ensure our database stays up to date with coverage information - or connect directly with a database.
