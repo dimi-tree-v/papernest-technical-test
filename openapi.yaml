@@ -111,6 +111,19 @@ paths:
               example:
                 error: "An unexpected error occurred."
 
+        "503":
+          description: >
+            A downstream dependency (geocoding service) is temporarily unavailable
+            or timed out. The request may succeed if retried shortly.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: >
+                  The downstream geocoding service is temporarily unavailable.
+                  Please try again shortly. If problem persists, contact customer support.
+
 components:
   schemas:
 

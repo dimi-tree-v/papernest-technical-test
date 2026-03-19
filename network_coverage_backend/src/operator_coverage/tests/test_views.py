@@ -6,6 +6,8 @@ from unittest.mock import patch
 from django.test import AsyncClient, TestCase
 from django.urls import reverse
 
+from operator_coverage.exceptions import DownstreamServiceError
+
 
 class GetOperatorCoverageTests(TestCase):
     """Tests for the get_operator_coverage view."""
@@ -181,3 +183,30 @@ class GetOperatorCoverageTests(TestCase):
         self.assertEqual(mock_geocodes.call_count, 1)
         # Only called for the address with geocode data
         self.assertEqual(mock_coverage_point.call_count, 1)
+
+    @patch('operator_coverage.views.get_multiple_address_geocodes')
+    async def test_downstream_service_error_handling(self, mock_geocodes):
+        """
+        Test to handle the raising of a DownstreamServiceError from utils,
+        and returning expected response.
+        """
+        mock_geocodes.side_effect = DownstreamServiceError
+
+        payload = {
+            "addresses": ["123 Rue de la Paix, Paris"]
+        }
+        response = await self.client.post(
+            self.url,
+            data=json.dumps(payload),
+            content_type="application/json"
+        )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertJSONEqual(
+            response.content,
+            {
+                "error": "The downstream geocoding service is temporarily unavailable."
+                " Please try again shortly. If problem persists, contact customer support."
+            }
+        )
+        mock_geocodes.assert_called_once_with(["123 Rue de la Paix, Paris"])

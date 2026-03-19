@@ -5,6 +5,7 @@ from django.contrib.gis.geos import Point
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
+from .exceptions import DownstreamServiceError
 from .serializers import AddressRequestSerializer, CoverageResponseSerializer
 from .utils import get_multiple_address_geocodes, get_coverage_data_for_point
 
@@ -21,7 +22,19 @@ async def get_operator_coverage(request) -> JsonResponse:
         addresses = serializer.validated_data["addresses"]
         # Process the addresses to get coverage information
         coverage_data = []
-        geocode_data = await get_multiple_address_geocodes(addresses)
+
+        # Handle the case where the downstream geocoding service times out - something seen in practice.
+        try:
+            geocode_data = await get_multiple_address_geocodes(addresses)
+        except DownstreamServiceError as err:
+            return JsonResponse(
+                {
+                    "error": "The downstream geocoding service is temporarily unavailable."
+                    " Please try again shortly. If problem persists, contact customer support."
+                },
+                status=err.status_code,
+            )
+
         for geocode in geocode_data:
             # Add handling if if there was an missing geocoding data for that address
             if not geocode["latitude"] or not geocode["longitude"]:

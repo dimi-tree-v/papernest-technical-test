@@ -8,6 +8,7 @@ from asgiref.sync import async_to_sync
 from django.contrib.gis.geos import Polygon
 from django.test import TestCase
 
+from operator_coverage.exceptions import DownstreamServiceError
 from operator_coverage.models import CoverageArea, Operator
 from operator_coverage.utils import (
     format_coverage_data,
@@ -181,6 +182,50 @@ class GetAddressGeocodeTests(TestCase):
                 "Unexpected response format from geocoding API.",
                 log.output[0]
             )
+
+    def test_get_address_geocodes_http_504(self):
+        """Test get_address_geocodes when geocoding service returns 504."""
+        mock_response = MagicMock()
+        mock_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+            "504 Gateway Timeout", request=MagicMock(), response=MagicMock(status_code=504)
+        )
+        mock_client = AsyncMock()
+        mock_client.get.return_value = mock_response
+        with self.assertLogs("operator_coverage.utils", level="ERROR") as log:
+            with self.assertRaises(DownstreamServiceError) as err:
+                async_to_sync(get_address_geocodes)(mock_client, "Paris")
+
+        self.assertIn(
+            "Geocoding service returned 504.",
+            log.output[0]
+        )
+        self.assertIn(
+            "Downstream service is temporarily unavailable. Please try again shortly.",
+            str(err.exception)
+    )
+
+    def test_get_address_geocodes_other_http_error(self):
+        """Test get_address_geocodes when geocoding service returns an unexpected HTTP error."""
+        mock_response = MagicMock()
+        mock_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+            "500 Internal Server Error", request=MagicMock(), response=MagicMock(status_code=500)
+        )
+        mock_client = AsyncMock()
+        mock_client.get.return_value = mock_response
+
+        
+        with self.assertLogs("operator_coverage.utils", level="ERROR") as log:
+            with self.assertRaises(DownstreamServiceError) as err:
+                async_to_sync(get_address_geocodes)(mock_client, "Paris")
+
+        self.assertIn(
+            "Geocoding service returned 500. Response:",
+            log.output[0]
+        )
+        self.assertIn(
+            "Downstream service is temporarily unavailable. Please try again shortly.",
+            str(err.exception)
+    )
 
 
 class FormatCoverageDataTests(TestCase):
