@@ -12,7 +12,7 @@ To install docker, or get more information, see '[Get Docker](https://docs.docke
 
 ## Environment Variables
  
-Copy the below into a local `.env` file in `network_coverage_backend` (same level as `src`).
+Create a local `.env` file in `network_coverage_backend` *(i.e. same level as `src` and `docker-compose.yml`)* and copy the below into in.
  
 ```
 DEBUG=True
@@ -53,31 +53,17 @@ docker compose exec backend python manage.py load_coverage
 
 ### To Run Tests
 ```bash
-docker compose exec backend python manage.py tests
+docker compose exec backend python manage.py test
 ```
 
 ---
-# Using the 'Operator Coverage' API
+# Calling the 'Operator Coverage' API
 
 The coverage endpoint accepts one or more French addresses and returns mobile
 network coverage data for all four French operators (Bouygues, Free, Orange, SFR)
 across 2G, 3G, and 4G technologies.
 
-
-## Notes on Expected Behaviour
-
-- **Addresses are preserved in response** — results are returned with the address as the key.
-- **Empty coverage `{}` in response** — either the address could not be geocoded, or no cell
-  towers were found within range. This is not an error — it is a valid response.
-- **Addresses should be as complete as possible** — include street number, street name,
-  postcode, and city for best geocoding results.
-- **Coverage radius** used to derive coverage zones from tower locations:
-  - 2G: 30km
-  - 3G: 5km
-  - 4G: 10km
-- **All four operators are always present** in a non-empty coverage object:
-  Bouygues, Free, Orange, SFR.
-
+The below will guide you through the endpoint, the request and response bodies, ways to test as wel as expected behaviours.
 
 ## Endpoint
 **Base URL (local):** `http://127.0.0.1:8000` or `http://localhost:8000`
@@ -100,7 +86,6 @@ Send a JSON body with an `addresses` key containing a list of strings.
 }
 ```
 
----
 
 ## Response Body
 
@@ -110,33 +95,39 @@ A list of objects — one per address — each containing the original address a
 ```json
 [
   {
-    "address": "157 boulevard Mac Donald 75019 Paris",
-    "coverage": {}
-  },
-  {
     "address": "1 Bd de Parc, 77700 Coupvray",
     "coverage": {
-      "Bouygues": { "4G": true,  "3G": false, "2G": true },
-      "Free":     { "4G": true,  "3G": false, "2G": false },
-      "Orange":   { "4G": true,  "3G": false, "2G": true },
-      "SFR":      { "4G": true,  "3G": false, "2G": true }
+      "Bouygues": { "2G": true, "3G": true, "4G": true },
+      "Free": { "2G": false, "3G": true, "4G": true },
+      "Orange": { "2G": true, "3G": true, "4G": true },
+      "SFR": { "2G": true, "3G": true, "4G": true }
+    }
+  },
+  {
+    "address": "157 boulevard Mac Donald 75019 Paris",
+    "coverage": {
+      "Bouygues": { "2G": true, "3G": true, "4G": true },
+      "Free": { "2G": false, "3G": true, "4G": true },
+      "Orange": { "2G": true, "3G": true, "4G": true },
+      "SFR": { "2G": true, "3G": true, "4G": true }
     }
   },
   {
     "address": "17 Rue René Cassin, 51430 Bezannes",
     "coverage": {
-      "Bouygues": { "4G": false, "3G": true, "2G": true },
-      "Free":     { "4G": false, "3G": true, "2G": false },
-      "Orange":   { "4G": false, "3G": true, "2G": true },
-      "SFR":      { "4G": false, "3G": true, "2G": true }
+      "Bouygues": { "2G": true, "3G": true, "4G": true },
+      "Free": { "2G": false, "3G": true, "4G": true },
+      "Orange": { "2G": true, "3G": true, "4G": true },
+      "SFR": { "2G": true, "3G": true, "4G": true }
     }
   }
 ]
+
 ```
 
-## Calling the Endpoint
+## Example ways to call the endpoint
 
-### Using curl command
+### Using a curl command
 
 Single address example:
 
@@ -161,7 +152,10 @@ curl -X POST http://127.0.0.1:8000/api/v1/coverage/ \
 
 ### Using Python
 
+You will need to have `requests` installed.
+
 ```python
+import json
 import requests
 
 response = requests.post(
@@ -179,7 +173,7 @@ response.raise_for_status()
 print(json.dumps(response.json(), indent=2))
 ```
 
-## Error Responses
+## Standard Error Responses
 
 ### Missing `addresses` field
 
@@ -206,31 +200,44 @@ print(json.dumps(response.json(), indent=2))
 
 | Status | Meaning |
 |--------|---------|
-| `200` | Success — results returned for all addresses (`coverage: {}` per address for no-data found) |
+| `200` | Success — results returned for all addresses (`coverage: {}` per address for no data found) |
 | `400` | Missing or invalid request body |
 | `405` | Method not allowed |
+| `503` | Service Temporarily Unavailable |
 | `500` | Internal server error |
+
+## Additional Notes on Expected Behaviour
+
+- **Addresses are preserved in response** — results are returned with the address as the key.
+- **Unlikely event of a empty coverage `{}` in response** — either the address could not be geocoded, or no cell
+  towers were found within range. This is not an error — it is a valid response.
+- **Addresses should be as complete as possible** — include street number, street name,
+  postcode, and city for best geocoding results.
+- **Coverage radius** used to derive coverage zones from tower locations:
+  - 2G: 30km
+  - 3G: 5km
+  - 4G: 10km
+- **All four operators are always present** in a non-empty coverage object:
+  `Bouygues`, `Free`, `Orange`, `SFR`.
 
 ## OpenAPI Specifications
 See `OpenAPI.yaml` file at top level of the project to see further detail on requests, responses and expected behaviours.
 
-
+---
 # Discussion with Papernest reviewer
 
-1. I decided to focus on the backend here, opting out of the optional frontend to spend time in ensuring this part is done thoroughly, showing off my best practices and development style.
-
-2. While the data here seems incomplete from the CSV (data points coming back empty for an unlikely places such as those in Paris), the functionality works as expected.
+I decided to focus on the backend here, opting out of the optional frontend to spend time in ensuring this part is done thoroughly, showing off my best practices and development style.
 
 
 ### Implementation Notes
 
 
-- The payload has been changed from the problem sheet, to reflect better API naming and structuring standards.
-- Docker was used to ensure service runs the same across operating systems. More specifically to ensure user does not need to install GIS packages which is complicated depending on the OS being used.  
+- The payload has been changed from the problem sheet, to reflect better API naming and structure standards that I would follow.
+- Docker was used to ensure the backend service runs the same across operating systems. More specifically this was to reduce issues when installing GIS packages which is complicated depending on the OS being used - alongside it just being good practice. 
 
 ## Future improvements
-- Better communication around what part of the data is missing for the end user in the payload. Perhaps a `geocode_data_present` `True` or `False` to communicate the different between no coverage and missing data.
 - Add typechecking, linting and formatting tooling to ensure that standards are maintained. Optimally enforced in CI to ensure code quality standards.
-- I did not seem to hit the French Geocoding API's request limit, but if required, implementing some throttling for our async calls to ensure we do not get `429 `
+- I did not seem to hit the French Geocoding API's request limit, but if required, implementing some throttling for our async calls to ensure we do not get `429 `.
 - Optimally our endpoint would be behind some level of authentication/ authorization system, but seemed overkill for this project. I would impement this using Django's `AuthenticationMiddleware`.
-- We would use a better data source. For dynamic data we would require the introduction of some chron job to ensure our database stays up to date with coverage information (or point to that data source if it is a database by default).
+- Using an updating data source. For dynamic data we would require the introduction of some chron job to ensure our database stays up to date with coverage information - or connect directly with a database.
+- Better communication around what part of the data is missing for the end user in the payload in unlikely cases where `coverage` is `{}`. Perhaps a `geocode_data_present` `True` or `False` to communicate the different between no coverage data on our side and missing data in the French GeoCode API.
