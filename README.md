@@ -1,4 +1,4 @@
-# Network coverage API 
+# Network Coverage Platform  
 This project includes functionality to enable real estate agencies to get the network coverage 
 for homes they are renting out.
 
